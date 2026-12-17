@@ -1,0 +1,707 @@
+{
+  "entities": {
+    "UserPublicProfile": {
+      "title": "UserPublicProfile",
+      "description": "Public student profile metadata without PII or self-assigned RBAC privileges.",
+      "type": "object",
+      "properties": {
+        "displayName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9 .,'\\-]+$"
+        },
+        "school": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["displayName", "school", "updatedAt"]
+    },
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Trusted moderator/admin grant document managed exclusively by the bootstrapped platform administrator.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "grantedBy": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "grantedBy", "createdAt"]
+    },
+    "ForumTopic": {
+      "title": "ForumTopic",
+      "description": "NSMQ student discussion topic, question, or study tip thread.",
+      "type": "object",
+      "properties": {
+        "authorUid": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "authorSchool": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "title": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 160
+        },
+        "body": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 4000
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Question", "Study Tip", "Concept Discussion", "Past Paper Help"]
+        },
+        "subject": {
+          "type": "string",
+          "enum": ["Physics", "Chemistry", "Biology", "Mathematics", "General"]
+        },
+        "yearTag": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "locked", "hidden"]
+        },
+        "isPinned": {
+          "type": "boolean"
+        },
+        "replyCount": {
+          "type": "number"
+        },
+        "upvoteCount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "authorUid",
+        "authorName",
+        "authorSchool",
+        "title",
+        "body",
+        "category",
+        "subject",
+        "yearTag",
+        "status",
+        "isPinned",
+        "replyCount",
+        "upvoteCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ForumReply": {
+      "title": "ForumReply",
+      "description": "Reply to an NSMQ discussion topic.",
+      "type": "object",
+      "properties": {
+        "topicId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "authorSchool": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "body": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 3000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["visible", "hidden"]
+        },
+        "isHelpful": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "topicId",
+        "authorUid",
+        "authorName",
+        "authorSchool",
+        "body",
+        "status",
+        "isHelpful",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TopicUpvote": {
+      "title": "TopicUpvote",
+      "description": "Per-user upvote marker preventing duplicate votes on a forum topic.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "topicId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "topicId", "createdAt"]
+    },
+    "ModerationReport": {
+      "title": "ModerationReport",
+      "description": "Student-submitted report flagging abusive, spam, or misleading forum content.",
+      "type": "object",
+      "properties": {
+        "targetType": {
+          "type": "string",
+          "enum": ["topic", "reply"]
+        },
+        "targetTopicId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "targetReplyId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "targetSnippet": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "reason": {
+          "type": "string",
+          "enum": ["Spam", "Harassment", "Off-Topic", "Incorrect or Misleading", "Academic Dishonesty"]
+        },
+        "details": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "reporterUid": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "reporterName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "resolved", "dismissed"]
+        },
+        "resolvedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "resolvedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "targetType",
+        "targetTopicId",
+        "targetReplyId",
+        "targetSnippet",
+        "reason",
+        "details",
+        "reporterUid",
+        "reporterName",
+        "status",
+        "resolvedByUid",
+        "createdAt",
+        "resolvedAt"
+      ]
+    },
+    "ModerationLog": {
+      "title": "ModerationLog",
+      "description": "Immutable moderator action log for accountability.",
+      "type": "object",
+      "properties": {
+        "moderatorUid": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "moderatorName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "action": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 80
+        },
+        "targetTopicId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["moderatorUid", "moderatorName", "action", "targetTopicId", "note", "createdAt"]
+    },
+    "HistoricalContest": {
+      "title": "HistoricalContest",
+      "description": "Verified historical NSMQ contest metadata, participating schools, documented scores, and source/recording links.",
+      "type": "object",
+      "properties": {
+        "contest_id": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "year": {
+          "type": "number"
+        },
+        "competition_stage": {
+          "type": "string",
+          "enum": ["Preliminaries", "One-Eighth", "Quarter-Finals", "Semi-Finals", "Grand Finale"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 160
+        },
+        "date_label": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "venue": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "format_type": {
+          "type": "string",
+          "enum": ["2-school", "3-school"]
+        },
+        "school_one": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "school_two": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "school_three": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "score_one": {
+          "type": "number"
+        },
+        "score_two": {
+          "type": "number"
+        },
+        "score_three": {
+          "type": "number"
+        },
+        "source_url": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "recording_url": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "verification_status": {
+          "type": "string",
+          "enum": ["Fully verified", "Partially verified", "Awaiting verification"]
+        },
+        "is_complete": {
+          "type": "boolean"
+        },
+        "missing_rounds": {
+          "type": "array"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "imported_by_uid": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "contest_id",
+        "year",
+        "competition_stage",
+        "title",
+        "date_label",
+        "venue",
+        "format_type",
+        "school_one",
+        "school_two",
+        "school_three",
+        "score_one",
+        "score_two",
+        "score_three",
+        "source_url",
+        "recording_url",
+        "verification_status",
+        "is_complete",
+        "missing_rounds",
+        "notes",
+        "imported_by_uid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ContestQuestion": {
+      "title": "ContestQuestion",
+      "description": "Authorized NSMQ contest question keyed deterministically by contest_id, round, and question_number to prevent duplicates.",
+      "type": "object",
+      "properties": {
+        "contest_id": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "year": {
+          "type": "number"
+        },
+        "competition_stage": {
+          "type": "string",
+          "enum": ["Preliminaries", "One-Eighth", "Quarter-Finals", "Semi-Finals", "Grand Finale"]
+        },
+        "school_one": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "school_two": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "school_three": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "round": {
+          "type": "string",
+          "enum": [
+            "Round 1: Fundamentals",
+            "Round 2: Speed Race",
+            "Round 3: Problem of the Day",
+            "Round 4: True or False",
+            "Round 5: Riddles"
+          ]
+        },
+        "question_number": {
+          "type": "number"
+        },
+        "preamble": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "question_text": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 4000
+        },
+        "answer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "accepted_aliases": {
+          "type": "array"
+        },
+        "explanation": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "subject": {
+          "type": "string",
+          "enum": ["Physics", "Chemistry", "Biology", "Mathematics"]
+        },
+        "topic": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "marks": {
+          "type": "number"
+        },
+        "assigned_school_index": {
+          "type": "number"
+        },
+        "source_origin": {
+          "type": "string",
+          "enum": ["Official Verified Transcript", "Educator Authorized Import"]
+        },
+        "approval_status": {
+          "type": "string",
+          "enum": ["approved", "pending_review"]
+        },
+        "source_url": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "recording_url": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "verification_status": {
+          "type": "string",
+          "enum": ["Fully verified", "Partially verified", "Awaiting verification"]
+        },
+        "created_by_uid": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "contest_id",
+        "year",
+        "competition_stage",
+        "school_one",
+        "school_two",
+        "school_three",
+        "round",
+        "question_number",
+        "preamble",
+        "question_text",
+        "answer",
+        "accepted_aliases",
+        "explanation",
+        "subject",
+        "topic",
+        "marks",
+        "assigned_school_index",
+        "source_origin",
+        "approval_status",
+        "source_url",
+        "recording_url",
+        "verification_status",
+        "created_by_uid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ContestAttempt": {
+      "title": "ContestAttempt",
+      "description": "Student contest attempt tracking score, unfinished resume index, and per-question review outcomes.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "contest_id": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "contest_title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "mode_type": {
+          "type": "string",
+          "enum": ["individual", "team", "replay", "slides"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["in_progress", "completed"]
+        },
+        "current_index": {
+          "type": "number"
+        },
+        "score": {
+          "type": "number"
+        },
+        "max_score": {
+          "type": "number"
+        },
+        "correct_count": {
+          "type": "number"
+        },
+        "total_questions": {
+          "type": "number"
+        },
+        "outcomes": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "contest_id",
+        "contest_title",
+        "mode_type",
+        "status",
+        "current_index",
+        "score",
+        "max_score",
+        "correct_count",
+        "total_questions",
+        "outcomes",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserPublicProfile" },
+      "description": "Public student profile information without PII or RBAC fields."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRole" },
+      "description": "Moderator/admin role assignments."
+    },
+    "/forumTopics/{topicId}": {
+      "schema": { "$ref": "#/entities/ForumTopic" },
+      "description": "NSMQ community forum topics, questions, and study tips."
+    },
+    "/forumTopics/{topicId}/replies/{replyId}": {
+      "schema": { "$ref": "#/entities/ForumReply" },
+      "description": "Threaded replies belonging to a specific forum topic."
+    },
+    "/forumTopics/{topicId}/upvotes/{voterUid}": {
+      "schema": { "$ref": "#/entities/TopicUpvote" },
+      "description": "Per-user upvote records for a forum topic."
+    },
+    "/forumReports/{reportId}": {
+      "schema": { "$ref": "#/entities/ModerationReport" },
+      "description": "Flagged content reports submitted by students for moderator review."
+    },
+    "/moderationLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ModerationLog" },
+      "description": "Append-only moderator audit log entries."
+    },
+    "/historicalContests/{contestId}": {
+      "schema": { "$ref": "#/entities/HistoricalContest" },
+      "description": "Verified historical NSMQ contest metadata and source links keyed by deterministic contest_id."
+    },
+    "/contestQuestions/{questionId}": {
+      "schema": { "$ref": "#/entities/ContestQuestion" },
+      "description": "Authorized historical contest questions keyed deterministically to prevent duplicate imports."
+    },
+    "/contestAttempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/ContestAttempt" },
+      "description": "Per-user in-progress and completed contest attempts enabling resume and answer review."
+    }
+  }
+}

@@ -1,0 +1,821 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default-Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Global Hardened Primitives
+    // -------------------------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'tsekpochris101@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity Validation Blueprints
+    // -------------------------------------------------------------------------
+    function isValidUserPublicProfile(data) {
+      return data.keys().hasAll(['displayName', 'school', 'updatedAt'])
+        && data.keys().hasOnly(['displayName', 'school', 'updatedAt'])
+        && data.displayName is string
+        && data.displayName.size() >= 2
+        && data.displayName.size() <= 80
+        && data.displayName.matches('^[a-zA-Z0-9 .,\'\\-]+$')
+        && data.school is string
+        && data.school.size() >= 2
+        && data.school.size() <= 80
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRole(data) {
+      return data.keys().hasAll(['uid', 'grantedBy', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'grantedBy', 'createdAt'])
+        && isValidId(data.uid)
+        && data.grantedBy is string
+        && data.grantedBy.size() >= 6
+        && data.grantedBy.size() <= 128
+        && data.createdAt is timestamp;
+    }
+
+    function isValidForumTopic(data) {
+      return data.keys().hasAll([
+          'authorUid',
+          'authorName',
+          'authorSchool',
+          'title',
+          'body',
+          'category',
+          'subject',
+          'yearTag',
+          'status',
+          'isPinned',
+          'replyCount',
+          'upvoteCount',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'authorUid',
+          'authorName',
+          'authorSchool',
+          'title',
+          'body',
+          'category',
+          'subject',
+          'yearTag',
+          'status',
+          'isPinned',
+          'replyCount',
+          'upvoteCount',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.authorUid)
+        && data.authorName is string
+        && data.authorName.size() >= 2
+        && data.authorName.size() <= 80
+        && data.authorSchool is string
+        && data.authorSchool.size() >= 2
+        && data.authorSchool.size() <= 80
+        && data.title is string
+        && data.title.size() >= 4
+        && data.title.size() <= 160
+        && data.body is string
+        && data.body.size() >= 5
+        && data.body.size() <= 4000
+        && data.category in ['Question', 'Study Tip', 'Concept Discussion', 'Past Paper Help']
+        && data.subject in ['Physics', 'Chemistry', 'Biology', 'Mathematics', 'General']
+        && data.yearTag is number
+        && data.yearTag >= 0
+        && data.yearTag <= 2100
+        && data.status in ['open', 'locked', 'hidden']
+        && data.isPinned is bool
+        && data.replyCount is number
+        && data.replyCount >= 0
+        && data.upvoteCount is number
+        && data.upvoteCount >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidForumReply(data, topicId) {
+      return data.keys().hasAll([
+          'topicId',
+          'authorUid',
+          'authorName',
+          'authorSchool',
+          'body',
+          'status',
+          'isHelpful',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'topicId',
+          'authorUid',
+          'authorName',
+          'authorSchool',
+          'body',
+          'status',
+          'isHelpful',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.topicId == topicId
+        && isValidId(data.topicId)
+        && isValidId(data.authorUid)
+        && data.authorName is string
+        && data.authorName.size() >= 2
+        && data.authorName.size() <= 80
+        && data.authorSchool is string
+        && data.authorSchool.size() >= 2
+        && data.authorSchool.size() <= 80
+        && data.body is string
+        && data.body.size() >= 2
+        && data.body.size() <= 3000
+        && data.status in ['visible', 'hidden']
+        && data.isHelpful is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTopicUpvote(data, topicId, voterUid) {
+      return data.keys().hasAll(['uid', 'topicId', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'topicId', 'createdAt'])
+        && data.uid == voterUid
+        && data.topicId == topicId
+        && isValidId(data.uid)
+        && isValidId(data.topicId)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidModerationReport(data) {
+      return data.keys().hasAll([
+          'targetType',
+          'targetTopicId',
+          'targetReplyId',
+          'targetSnippet',
+          'reason',
+          'details',
+          'reporterUid',
+          'reporterName',
+          'status',
+          'resolvedByUid',
+          'createdAt',
+          'resolvedAt'
+        ])
+        && data.keys().hasOnly([
+          'targetType',
+          'targetTopicId',
+          'targetReplyId',
+          'targetSnippet',
+          'reason',
+          'details',
+          'reporterUid',
+          'reporterName',
+          'status',
+          'resolvedByUid',
+          'createdAt',
+          'resolvedAt'
+        ])
+        && data.targetType in ['topic', 'reply']
+        && isValidId(data.targetTopicId)
+        && data.targetReplyId is string
+        && data.targetReplyId.size() <= 128
+        && ((data.targetType == 'topic' && data.targetReplyId == '') || (data.targetType == 'reply' && isValidId(data.targetReplyId)))
+        && data.targetSnippet is string
+        && data.targetSnippet.size() >= 1
+        && data.targetSnippet.size() <= 200
+        && data.reason in ['Spam', 'Harassment', 'Off-Topic', 'Incorrect or Misleading', 'Academic Dishonesty']
+        && data.details is string
+        && data.details.size() <= 500
+        && isValidId(data.reporterUid)
+        && data.reporterName is string
+        && data.reporterName.size() >= 2
+        && data.reporterName.size() <= 80
+        && data.status in ['pending', 'resolved', 'dismissed']
+        && data.resolvedByUid is string
+        && data.resolvedByUid.size() <= 128
+        && data.createdAt is timestamp
+        && data.resolvedAt is timestamp;
+    }
+
+    function isValidModerationLog(data) {
+      return data.keys().hasAll(['moderatorUid', 'moderatorName', 'action', 'targetTopicId', 'note', 'createdAt'])
+        && data.keys().hasOnly(['moderatorUid', 'moderatorName', 'action', 'targetTopicId', 'note', 'createdAt'])
+        && isValidId(data.moderatorUid)
+        && data.moderatorName is string
+        && data.moderatorName.size() >= 2
+        && data.moderatorName.size() <= 80
+        && data.action is string
+        && data.action.size() >= 3
+        && data.action.size() <= 80
+        && isValidId(data.targetTopicId)
+        && data.note is string
+        && data.note.size() <= 300
+        && data.createdAt is timestamp;
+    }
+
+    function isValidHistoricalContest(data, contestId) {
+      return data.keys().hasAll([
+          'contest_id',
+          'year',
+          'competition_stage',
+          'title',
+          'date_label',
+          'venue',
+          'format_type',
+          'school_one',
+          'school_two',
+          'school_three',
+          'score_one',
+          'score_two',
+          'score_three',
+          'source_url',
+          'recording_url',
+          'verification_status',
+          'is_complete',
+          'missing_rounds',
+          'notes',
+          'imported_by_uid',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'contest_id',
+          'year',
+          'competition_stage',
+          'title',
+          'date_label',
+          'venue',
+          'format_type',
+          'school_one',
+          'school_two',
+          'school_three',
+          'score_one',
+          'score_two',
+          'score_three',
+          'source_url',
+          'recording_url',
+          'verification_status',
+          'is_complete',
+          'missing_rounds',
+          'notes',
+          'imported_by_uid',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.contest_id)
+        && data.contest_id == contestId
+        && data.year is number
+        && data.year >= 1993
+        && data.year <= 2100
+        && data.competition_stage in ['Preliminaries', 'One-Eighth', 'Quarter-Finals', 'Semi-Finals', 'Grand Finale']
+        && data.title is string && data.title.size() >= 4 && data.title.size() <= 160
+        && data.date_label is string && data.date_label.size() <= 80
+        && data.venue is string && data.venue.size() <= 160
+        && data.format_type in ['2-school', '3-school']
+        && data.school_one is string && data.school_one.size() >= 2 && data.school_one.size() <= 120
+        && data.school_two is string && data.school_two.size() >= 2 && data.school_two.size() <= 120
+        && data.school_three is string && data.school_three.size() <= 120
+        && data.score_one is number && data.score_one >= -1 && data.score_one <= 500
+        && data.score_two is number && data.score_two >= -1 && data.score_two <= 500
+        && data.score_three is number && data.score_three >= -1 && data.score_three <= 500
+        && data.source_url is string && data.source_url.size() <= 500
+        && data.recording_url is string && data.recording_url.size() <= 500
+        && data.verification_status in ['Fully verified', 'Partially verified', 'Awaiting verification']
+        && data.is_complete is bool
+        && data.missing_rounds is list
+        && data.missing_rounds.size() <= 5
+        && (data.missing_rounds.size() == 0 || data.missing_rounds[0] is string)
+        && data.notes is string && data.notes.size() <= 1000
+        && isValidId(data.imported_by_uid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidContestQuestion(data) {
+      return data.keys().hasAll([
+          'contest_id',
+          'year',
+          'competition_stage',
+          'school_one',
+          'school_two',
+          'school_three',
+          'round',
+          'question_number',
+          'preamble',
+          'question_text',
+          'answer',
+          'accepted_aliases',
+          'explanation',
+          'subject',
+          'topic',
+          'marks',
+          'assigned_school_index',
+          'source_origin',
+          'approval_status',
+          'source_url',
+          'recording_url',
+          'verification_status',
+          'created_by_uid',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'contest_id',
+          'year',
+          'competition_stage',
+          'school_one',
+          'school_two',
+          'school_three',
+          'round',
+          'question_number',
+          'preamble',
+          'question_text',
+          'answer',
+          'accepted_aliases',
+          'explanation',
+          'subject',
+          'topic',
+          'marks',
+          'assigned_school_index',
+          'source_origin',
+          'approval_status',
+          'source_url',
+          'recording_url',
+          'verification_status',
+          'created_by_uid',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.contest_id)
+        && data.year is number && data.year >= 1993 && data.year <= 2100
+        && data.competition_stage in ['Preliminaries', 'One-Eighth', 'Quarter-Finals', 'Semi-Finals', 'Grand Finale']
+        && data.school_one is string && data.school_one.size() >= 2 && data.school_one.size() <= 120
+        && data.school_two is string && data.school_two.size() >= 2 && data.school_two.size() <= 120
+        && data.school_three is string && data.school_three.size() <= 120
+        && data.round in [
+          'Round 1: Fundamentals',
+          'Round 2: Speed Race',
+          'Round 3: Problem of the Day',
+          'Round 4: True or False',
+          'Round 5: Riddles'
+        ]
+        && data.question_number is number && data.question_number >= 1 && data.question_number <= 200
+        && data.preamble is string && data.preamble.size() <= 2000
+        && data.question_text is string && data.question_text.size() >= 5 && data.question_text.size() <= 4000
+        && data.answer is string && data.answer.size() >= 1 && data.answer.size() <= 1000
+        && data.accepted_aliases is list
+        && data.accepted_aliases.size() <= 12
+        && (data.accepted_aliases.size() == 0 || data.accepted_aliases[0] is string)
+        && data.explanation is string && data.explanation.size() <= 4000
+        && data.subject in ['Physics', 'Chemistry', 'Biology', 'Mathematics']
+        && data.topic is string && data.topic.size() >= 2 && data.topic.size() <= 160
+        && data.marks is number && data.marks >= 1 && data.marks <= 20
+        && data.assigned_school_index is number && data.assigned_school_index >= -1 && data.assigned_school_index <= 2
+        && data.source_origin in ['Official Verified Transcript', 'Educator Authorized Import']
+        && data.approval_status in ['approved', 'pending_review']
+        && data.source_url is string && data.source_url.size() <= 500
+        && data.recording_url is string && data.recording_url.size() <= 500
+        && data.verification_status in ['Fully verified', 'Partially verified', 'Awaiting verification']
+        && isValidId(data.created_by_uid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidContestAttempt(data) {
+      return data.keys().hasAll([
+          'ownerUid',
+          'contest_id',
+          'contest_title',
+          'mode_type',
+          'status',
+          'current_index',
+          'score',
+          'max_score',
+          'correct_count',
+          'total_questions',
+          'outcomes',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid',
+          'contest_id',
+          'contest_title',
+          'mode_type',
+          'status',
+          'current_index',
+          'score',
+          'max_score',
+          'correct_count',
+          'total_questions',
+          'outcomes',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerUid)
+        && isValidId(data.contest_id)
+        && data.contest_title is string && data.contest_title.size() >= 2 && data.contest_title.size() <= 160
+        && data.mode_type in ['individual', 'team', 'replay', 'slides']
+        && data.status in ['in_progress', 'completed']
+        && data.current_index is number && data.current_index >= 0 && data.current_index <= 200
+        && data.score is number && data.score >= -100 && data.score <= 500
+        && data.max_score is number && data.max_score >= 0 && data.max_score <= 500
+        && data.correct_count is number && data.correct_count >= 0 && data.correct_count <= 200
+        && data.total_questions is number && data.total_questions >= 1 && data.total_questions <= 200
+        && data.outcomes is list
+        && data.outcomes.size() <= 120
+        && (data.outcomes.size() == 0 || data.outcomes[0] is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection Rules
+    // -------------------------------------------------------------------------
+
+    // 1. Public User Profiles (PII-free)
+    match /users/{uid} {
+      allow get: if isVerifiedUser() && isValidId(uid);
+      allow list: if isBootstrappedAdmin();
+      allow create: if isVerifiedUser()
+        && isValidId(uid)
+        && request.auth.uid == uid
+        && isValidUserPublicProfile(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(uid)
+        && request.auth.uid == uid
+        && isValidUserPublicProfile(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'school', 'updatedAt'])
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // 2. Moderator/Admin RBAC Registry
+    match /admins/{uid} {
+      allow get: if isVerifiedUser() && isValidId(uid) && (request.auth.uid == uid || isBootstrappedAdmin());
+      allow list: if isBootstrappedAdmin();
+      allow create: if isBootstrappedAdmin()
+        && isValidId(uid)
+        && isValidAdminRole(incoming())
+        && incoming().uid == uid
+        && incoming().grantedBy == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isBootstrappedAdmin() && isValidId(uid);
+    }
+
+    // 3. Discussion Forum Topics
+    match /forumTopics/{topicId} {
+      allow get: if isVerifiedUser()
+        && isValidId(topicId)
+        && (existing().status != 'hidden' || existing().authorUid == request.auth.uid || isAdmin());
+
+      allow list: if isVerifiedUser()
+        && (existing().status in ['open', 'locked'] || existing().authorUid == request.auth.uid || isBootstrappedAdmin());
+
+      allow create: if isVerifiedUser()
+        && isValidId(topicId)
+        && isValidForumTopic(incoming())
+        && incoming().authorUid == request.auth.uid
+        && incoming().status == 'open'
+        && incoming().isPinned == false
+        && incoming().replyCount == 0
+        && incoming().upvoteCount == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(topicId)
+        && isValidForumTopic(incoming())
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action A: Moderator action (pin, lock, hide, restore, edit)
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'isPinned', 'title', 'body', 'category', 'subject', 'updatedAt'])) ||
+          // Action B: Author edits own open topic content
+          (existing().authorUid == request.auth.uid
+            && existing().status == 'open'
+            && incoming().status == 'open'
+            && incoming().isPinned == existing().isPinned
+            && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'body', 'category', 'subject', 'yearTag', 'updatedAt'])) ||
+          // Action C: Atomic replyCount increment on open topic
+          (existing().status == 'open'
+            && incoming().replyCount == existing().replyCount + 1
+            && incoming().diff(existing()).affectedKeys().hasOnly(['replyCount', 'updatedAt'])) ||
+          // Action D: Atomic upvoteCount +/-1 paired with per-user upvote subdocument create/delete
+          (existing().status != 'hidden'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['upvoteCount', 'updatedAt'])
+            && (
+              (incoming().upvoteCount == existing().upvoteCount + 1
+                && !exists(/databases/$(database)/documents/forumTopics/$(topicId)/upvotes/$(request.auth.uid))
+                && existsAfter(/databases/$(database)/documents/forumTopics/$(topicId)/upvotes/$(request.auth.uid)))
+              ||
+              (incoming().upvoteCount == existing().upvoteCount - 1
+                && exists(/databases/$(database)/documents/forumTopics/$(topicId)/upvotes/$(request.auth.uid))
+                && !existsAfter(/databases/$(database)/documents/forumTopics/$(topicId)/upvotes/$(request.auth.uid)))
+            ))
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(topicId)
+        && (isAdmin() || (existing().authorUid == request.auth.uid && existing().replyCount == 0));
+
+      // 3a. Nested Replies Subcollection
+      match /replies/{replyId} {
+        allow get: if isVerifiedUser()
+          && isValidId(topicId)
+          && isValidId(replyId)
+          && (existing().status == 'visible' || existing().authorUid == request.auth.uid || isAdmin());
+
+        allow list: if isVerifiedUser()
+          && (existing().status == 'visible' || existing().authorUid == request.auth.uid || isBootstrappedAdmin());
+
+        allow create: if isVerifiedUser()
+          && isValidId(topicId)
+          && isValidId(replyId)
+          && isValidForumReply(incoming(), topicId)
+          && incoming().authorUid == request.auth.uid
+          && incoming().status == 'visible'
+          && incoming().isHelpful == false
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/forumTopics/$(topicId))
+          && (get(/databases/$(database)/documents/forumTopics/$(topicId)).data.status == 'open' || isAdmin())
+          && getAfter(/databases/$(database)/documents/forumTopics/$(topicId)).data.replyCount
+             == get(/databases/$(database)/documents/forumTopics/$(topicId)).data.replyCount + 1;
+
+        allow update: if isVerifiedUser()
+          && isValidId(topicId)
+          && isValidId(replyId)
+          && isValidForumReply(incoming(), topicId)
+          && incoming().authorUid == existing().authorUid
+          && incoming().topicId == existing().topicId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action A: Moderator hides/restores or marks helpful
+            (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'isHelpful', 'body', 'updatedAt'])) ||
+            // Action B: Reply author edits own visible reply on an open topic
+            (existing().authorUid == request.auth.uid
+              && existing().status == 'visible'
+              && get(/databases/$(database)/documents/forumTopics/$(topicId)).data.status == 'open'
+              && incoming().diff(existing()).affectedKeys().hasOnly(['body', 'updatedAt'])) ||
+            // Action C: Topic author marks a reply as helpful
+            (get(/databases/$(database)/documents/forumTopics/$(topicId)).data.authorUid == request.auth.uid
+              && existing().status == 'visible'
+              && incoming().diff(existing()).affectedKeys().hasOnly(['isHelpful', 'updatedAt']))
+          );
+
+        allow delete: if isVerifiedUser()
+          && isValidId(topicId)
+          && isValidId(replyId)
+          && (isAdmin() || existing().authorUid == request.auth.uid);
+      }
+
+      // 3b. Nested Upvotes Subcollection
+      match /upvotes/{voterUid} {
+        allow get: if isVerifiedUser() && isValidId(topicId) && isValidId(voterUid) && voterUid == request.auth.uid;
+        allow list: if isVerifiedUser() && existing().uid == request.auth.uid;
+
+        allow create: if isVerifiedUser()
+          && isValidId(topicId)
+          && isValidId(voterUid)
+          && voterUid == request.auth.uid
+          && isValidTopicUpvote(incoming(), topicId, voterUid)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/forumTopics/$(topicId))
+          && get(/databases/$(database)/documents/forumTopics/$(topicId)).data.status != 'hidden'
+          && getAfter(/databases/$(database)/documents/forumTopics/$(topicId)).data.upvoteCount
+             == get(/databases/$(database)/documents/forumTopics/$(topicId)).data.upvoteCount + 1;
+
+        allow update: if false;
+
+        allow delete: if isVerifiedUser()
+          && isValidId(topicId)
+          && isValidId(voterUid)
+          && voterUid == request.auth.uid
+          && exists(/databases/$(database)/documents/forumTopics/$(topicId))
+          && getAfter(/databases/$(database)/documents/forumTopics/$(topicId)).data.upvoteCount
+             == get(/databases/$(database)/documents/forumTopics/$(topicId)).data.upvoteCount - 1;
+      }
+    }
+
+    // 4. Moderation Reports Queue
+    match /forumReports/{reportId} {
+      allow get: if isVerifiedUser()
+        && isValidId(reportId)
+        && (existing().reporterUid == request.auth.uid || isAdmin());
+
+      allow list: if isVerifiedUser()
+        && (existing().reporterUid == request.auth.uid || isBootstrappedAdmin());
+
+      allow create: if isVerifiedUser()
+        && isValidId(reportId)
+        && isValidModerationReport(incoming())
+        && incoming().reporterUid == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().resolvedByUid == ''
+        && incoming().createdAt == request.time
+        && incoming().resolvedAt == request.time
+        && exists(/databases/$(database)/documents/forumTopics/$(incoming().targetTopicId));
+
+      allow update: if isVerifiedUser()
+        && isValidId(reportId)
+        && isValidModerationReport(incoming())
+        && incoming().reporterUid == existing().reporterUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().targetTopicId == existing().targetTopicId
+        && isAdmin()
+        && existing().status == 'pending'
+        && incoming().status in ['resolved', 'dismissed']
+        && incoming().resolvedByUid == request.auth.uid
+        && incoming().resolvedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'resolvedByUid', 'resolvedAt']);
+
+      allow delete: if isAdmin() && isValidId(reportId);
+    }
+
+    // 5. Immutable Moderation Logs
+    match /moderationLogs/{logId} {
+      allow get: if isAdmin() && isValidId(logId);
+      allow list: if isBootstrappedAdmin();
+      allow create: if isAdmin()
+        && isValidId(logId)
+        && isValidModerationLog(incoming())
+        && incoming().moderatorUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // 6. Verified Historical NSMQ Contests Archive
+    match /historicalContests/{contestId} {
+      allow get: if isValidId(contestId);
+      allow list: if existing().verification_status in ['Fully verified', 'Partially verified', 'Awaiting verification'];
+
+      allow create: if isAdmin()
+        && isValidId(contestId)
+        && isValidHistoricalContest(incoming(), contestId)
+        && incoming().imported_by_uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(contestId)
+        && isValidHistoricalContest(incoming(), contestId)
+        && incoming().contest_id == existing().contest_id
+        && incoming().imported_by_uid == existing().imported_by_uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'year',
+          'competition_stage',
+          'title',
+          'date_label',
+          'venue',
+          'format_type',
+          'school_one',
+          'school_two',
+          'school_three',
+          'score_one',
+          'score_two',
+          'score_three',
+          'source_url',
+          'recording_url',
+          'verification_status',
+          'is_complete',
+          'missing_rounds',
+          'notes',
+          'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(contestId);
+    }
+
+    // 7. Authorized Historical Contest Questions (Composite ID prevents duplicates)
+    match /contestQuestions/{questionId} {
+      allow get: if isValidId(questionId)
+        && (resource == null || existing().approval_status == 'approved' || isAdmin());
+
+      allow list: if existing().approval_status == 'approved' || isBootstrappedAdmin();
+
+      allow create: if isAdmin()
+        && isValidId(questionId)
+        && isValidContestQuestion(incoming())
+        && incoming().created_by_uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/historicalContests/$(incoming().contest_id));
+
+      allow update: if isAdmin()
+        && isValidId(questionId)
+        && isValidContestQuestion(incoming())
+        && incoming().contest_id == existing().contest_id
+        && incoming().created_by_uid == existing().created_by_uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'year',
+          'competition_stage',
+          'school_one',
+          'school_two',
+          'school_three',
+          'round',
+          'question_number',
+          'preamble',
+          'question_text',
+          'answer',
+          'accepted_aliases',
+          'explanation',
+          'subject',
+          'topic',
+          'marks',
+          'assigned_school_index',
+          'source_origin',
+          'approval_status',
+          'source_url',
+          'recording_url',
+          'verification_status',
+          'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(questionId);
+    }
+
+    // 8. Student Contest Attempts (Resume Unfinished Contests & Review History)
+    match /contestAttempts/{attemptId} {
+      allow get: if isVerifiedUser()
+        && isValidId(attemptId)
+        && (resource == null || existing().ownerUid == request.auth.uid);
+
+      allow list: if isVerifiedUser()
+        && existing().ownerUid == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(attemptId)
+        && isValidContestAttempt(incoming())
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(attemptId)
+        && existing().ownerUid == request.auth.uid
+        && existing().status != 'completed'
+        && isValidContestAttempt(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().contest_id == existing().contest_id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status',
+          'current_index',
+          'score',
+          'max_score',
+          'correct_count',
+          'total_questions',
+          'outcomes',
+          'updatedAt'
+        ]);
+
+      allow delete: if isVerifiedUser()
+        && isValidId(attemptId)
+        && existing().ownerUid == request.auth.uid;
+    }
+  }
+}

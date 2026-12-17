@@ -1,0 +1,6 @@
+{
+  "name": "CTK NSMQ GENIUS",
+  "description": "CTK NSMQ GENIUS — Think Fast. Compete Smart. Become a Champion. National Science and Maths Quiz past questions grouped by year and stage, interactive STEM concept labs, and live round training.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
